@@ -1,4 +1,5 @@
 vendor/
+.tools/
 __pycache__/
 *.pyc
 config/wazuh/wazuh_indexer_ssl_certs/*
