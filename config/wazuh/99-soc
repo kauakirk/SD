@@ -1,0 +1,13 @@
+#!/bin/sh
+# Roda depois do init do Wazuh e recoloca regras, integracao e chave.
+set -e
+cp /wazuh-config-mount/etc/rules/local_rules.xml /var/ossec/etc/rules/local_rules.xml
+cp /wazuh-config-mount/integrations/custom-thehive /var/ossec/integrations/custom-thehive
+cp /wazuh-config-mount/integrations/custom-thehive.py /var/ossec/integrations/custom-thehive.py
+chmod 750 /var/ossec/integrations/custom-thehive /var/ossec/integrations/custom-thehive.py
+chown root:wazuh /var/ossec/integrations/custom-thehive /var/ossec/integrations/custom-thehive.py 2>/dev/null || true
+if [ -s /wazuh-config-mount/integrations/thehive.key ]; then
+  cp /wazuh-config-mount/integrations/thehive.key /var/ossec/integrations/thehive.key
+  chmod 640 /var/ossec/integrations/thehive.key
+  chown root:wazuh /var/ossec/integrations/thehive.key 2>/dev/null || true
+fi
