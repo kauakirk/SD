@@ -1,246 +1,93 @@
 name: soc-lab
 
-# Quatro papeis do enunciado: zeek, wazuh (manager + indexer + dashboard + agent),
-# thehive (com Cassandra) e cortex. Elasticsearch 7 e compartilhado por TheHive e Cortex.
-# Limites de memoria pensados para um host com 16 GB. No Docker Desktop, reserve
-# pelo menos 8 GB para a VM do WSL.
+# Quatro conteineres, um por ferramenta. Banco e indice sobem dentro do
+# conteiner da ferramenta. Cada um tem teto de 2 GB.
 
 services:
   zeek:
-    image: zeek/zeek:7.2.0
+    build:
+      context: .
+      dockerfile: imagens/zeek/Dockerfile
+    image: soc-zeek:1
     hostname: zeek
+    mem_limit: 2g
     cap_add:
       - NET_ADMIN
       - NET_RAW
-    entrypoint: ["/bin/bash", "-lc"]
-    command:
-      - |
-        mkdir -p /logs/current
-        exec zeek -i eth0 -C /site/capture.zeek
-    volumes:
-      - ./config/zeek/capture.zeek:/site/capture.zeek:ro
-      - zeek_logs:/logs
     ports:
       - "2222:2222"
+    volumes:
+      - zeek_logs:/logs
     networks:
       - soc
-    restart: unless-stopped
+    restart: on-failure:2
 
-  alvo-ssh:
-    image: lscr.io/linuxserver/openssh-server:latest
-    hostname: alvo-ssh
-    network_mode: "service:zeek"
-    depends_on:
-      - zeek
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Sao_Paulo
-      - USER_NAME=lab
-      - USER_PASSWORD=lab-correta
-      - PASSWORD_ACCESS=true
-      - SUDO_ACCESS=false
-    restart: unless-stopped
-
-  wazuh.indexer:
-    image: wazuh/wazuh-indexer:4.12.0
+  wazuh:
+    build:
+      context: .
+      dockerfile: imagens/wazuh/Dockerfile
+    image: soc-wazuh:1
     hostname: wazuh.indexer
-    restart: unless-stopped
-    ports:
-      - "9200:9200"
-    environment:
-      - OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g
+    mem_limit: 2g
     ulimits:
-      memlock:
-        soft: -1
-        hard: -1
       nofile:
         soft: 65536
         hard: 65536
-    volumes:
-      - wazuh_indexer_data:/var/lib/wazuh-indexer
-      - ./config/wazuh/wazuh_indexer_ssl_certs/root-ca.pem:/usr/share/wazuh-indexer/certs/root-ca.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.indexer-key.pem:/usr/share/wazuh-indexer/certs/wazuh.indexer.key
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.indexer.pem:/usr/share/wazuh-indexer/certs/wazuh.indexer.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/admin.pem:/usr/share/wazuh-indexer/certs/admin.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/admin-key.pem:/usr/share/wazuh-indexer/certs/admin-key.pem
-      - ./config/wazuh/wazuh_indexer/wazuh.indexer.yml:/usr/share/wazuh-indexer/opensearch.yml
-      - ./config/wazuh/wazuh_indexer/internal_users.yml:/usr/share/wazuh-indexer/opensearch-security/internal_users.yml
-    networks:
-      - soc
-
-  wazuh.manager:
-    image: wazuh/wazuh-manager:4.12.0
-    hostname: wazuh.manager
-    restart: unless-stopped
-    entrypoint: ["/bin/sh", "/opt/soc/entrypoint.sh"]
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-      nofile:
-        soft: 655360
-        hard: 655360
     ports:
+      - "8443:5601"
       - "1514:1514"
       - "1515:1515"
       - "55000:55000"
-    environment:
-      - INDEXER_URL=https://wazuh.indexer:9200
-      - INDEXER_USERNAME=admin
-      - INDEXER_PASSWORD=SecretPassword
-      - FILEBEAT_SSL_VERIFICATION_MODE=full
-      - SSL_CERTIFICATE_AUTHORITIES=/etc/ssl/root-ca.pem
-      - SSL_CERTIFICATE=/etc/ssl/filebeat.pem
-      - SSL_KEY=/etc/ssl/filebeat.key
-      - API_USERNAME=wazuh-wui
-      - API_PASSWORD=MyS3cr37P450r.*-
     volumes:
-      - wazuh_api_configuration:/var/ossec/api/configuration
-      - wazuh_etc:/var/ossec/etc
-      - wazuh_logs:/var/ossec/logs
-      - wazuh_queue:/var/ossec/queue
-      - wazuh_var_multigroups:/var/ossec/var/multigroups
-      - wazuh_integrations:/var/ossec/integrations
-      - wazuh_active_response:/var/ossec/active-response/bin
-      - wazuh_agentless:/var/ossec/agentless
-      - wazuh_wodles:/var/ossec/wodles
-      - filebeat_etc:/etc/filebeat
-      - filebeat_var:/var/lib/filebeat
-      - ./config/wazuh/wazuh_indexer_ssl_certs/root-ca-manager.pem:/etc/ssl/root-ca.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.manager.pem:/etc/ssl/filebeat.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key
-      - ./config/wazuh/wazuh_cluster/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf
+      - zeek_logs:/var/log/zeek:ro
+      - wazuh_data:/var/lib/wazuh-indexer
+      - ./config/wazuh/wazuh_indexer_ssl_certs:/certs:ro
+      - ./config/wazuh/wazuh_indexer/wazuh.indexer.yml:/usr/share/wazuh-indexer/opensearch.yml:ro
+      - ./config/wazuh/wazuh_indexer/internal_users.yml:/usr/share/wazuh-indexer/opensearch-security/internal_users.yml:ro
+      - ./config/wazuh/wazuh_dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml:ro
+      - ./config/wazuh/wazuh_dashboard/wazuh.yml:/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml:ro
+      - ./config/wazuh/wazuh_cluster/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf:ro
       - ./config/wazuh/rules/local_rules.xml:/wazuh-config-mount/etc/rules/local_rules.xml:ro
       - ./config/wazuh/integrations:/wazuh-config-mount/integrations:ro
-      - ./config/wazuh/99-soc:/opt/soc/99-soc:ro
-      - ./config/wazuh/entrypoint.sh:/opt/soc/entrypoint.sh:ro
-    depends_on:
-      - wazuh.indexer
     networks:
-      - soc
-
-  wazuh.dashboard:
-    image: wazuh/wazuh-dashboard:4.12.0
-    hostname: wazuh.dashboard
-    restart: unless-stopped
-    ports:
-      - "8443:5601"
-    environment:
-      - INDEXER_USERNAME=admin
-      - INDEXER_PASSWORD=SecretPassword
-      - WAZUH_API_URL=https://wazuh.manager
-      - DASHBOARD_USERNAME=kibanaserver
-      - DASHBOARD_PASSWORD=kibanaserver
-      - API_USERNAME=wazuh-wui
-      - API_PASSWORD=MyS3cr37P450r.*-
-    volumes:
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard-key.pem
-      - ./config/wazuh/wazuh_indexer_ssl_certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem
-      - ./config/wazuh/wazuh_dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml
-      - ./config/wazuh/wazuh_dashboard/wazuh.yml:/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml
-      - wazuh_dashboard_config:/usr/share/wazuh-dashboard/data/wazuh/config
-      - wazuh_dashboard_custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
-    depends_on:
-      - wazuh.indexer
-      - wazuh.manager
-    networks:
-      - soc
-
-  wazuh.agent:
-    image: wazuh/wazuh-agent:4.12.0
-    hostname: sensor-zeek
-    restart: unless-stopped
-    environment:
-      - WAZUH_MANAGER=wazuh.manager
-      - WAZUH_AGENT_NAME=sensor-zeek
-    volumes:
-      - ./config/wazuh/agent/ossec.conf:/wazuh-config-mount/etc/ossec.conf
-      - zeek_logs:/var/log/zeek:ro
-    depends_on:
-      - wazuh.manager
-    networks:
-      - soc
-
-  cassandra:
-    image: cassandra:4.1.8
-    hostname: cassandra
-    restart: unless-stopped
-    environment:
-      - CASSANDRA_CLUSTER_NAME=thp
-      - MAX_HEAP_SIZE=512M
-      - HEAP_NEWSIZE=128M
-    volumes:
-      - cassandra_data:/var/lib/cassandra
-    healthcheck:
-      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
-      interval: 15s
-      timeout: 10s
-      retries: 20
-      start_period: 60s
-    networks:
-      - soc
-
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.9
-    hostname: elasticsearch
-    restart: unless-stopped
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - cluster.name=hive
-      - http.host=0.0.0.0
-      - bootstrap.memory_lock=false
-      - ingest.geoip.downloader.enabled=false
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m
-    volumes:
-      - elasticsearch_data:/usr/share/elasticsearch/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health | grep -Eq 'green|yellow'"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-    networks:
-      - soc
+      soc:
+        aliases:
+          - wazuh.manager
+          - wazuh.dashboard
+          - wazuh
+    restart: on-failure:2
 
   thehive:
-    image: strangebee/thehive:5.2
+    build:
+      context: .
+      dockerfile: imagens/thehive/Dockerfile
+    image: soc-thehive:1
     hostname: thehive
-    restart: unless-stopped
+    mem_limit: 2g
     ports:
       - "9000:9000"
-    environment:
-      - JAVA_OPTS=-Xms768m -Xmx768m
     volumes:
-      - ./config/thehive/application.conf:/etc/thehive/application.conf:ro
-      - thehive_files:/opt/thp/thehive/files
-    depends_on:
-      cassandra:
-        condition: service_healthy
-      elasticsearch:
-        condition: service_healthy
+      - thehive_data:/opt/elasticsearch/data
+      - thehive_files:/data/files
     networks:
       - soc
+    restart: on-failure:2
 
   cortex:
-    image: thehiveproject/cortex:3.1.7
+    build:
+      context: .
+      dockerfile: imagens/cortex/Dockerfile
+    image: soc-cortex:1
     hostname: cortex
-    restart: unless-stopped
+    mem_limit: 2g
     ports:
       - "9001:9001"
-    environment:
-      - job_directory=/tmp/cortex-jobs
     volumes:
-      - ./config/cortex/application.conf:/etc/cortex/application.conf:ro
-      - ./config/cortex/analyzers:/opt/cortex/analyzers:ro
+      - cortex_data:/opt/elasticsearch/data
       - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      elasticsearch:
-        condition: service_healthy
     networks:
       - soc
+    restart: on-failure:2
 
 networks:
   soc:
@@ -248,20 +95,7 @@ networks:
 
 volumes:
   zeek_logs:
-  wazuh_indexer_data:
-  wazuh_api_configuration:
-  wazuh_etc:
-  wazuh_logs:
-  wazuh_queue:
-  wazuh_var_multigroups:
-  wazuh_integrations:
-  wazuh_active_response:
-  wazuh_agentless:
-  wazuh_wodles:
-  filebeat_etc:
-  filebeat_var:
-  wazuh_dashboard_config:
-  wazuh_dashboard_custom:
-  cassandra_data:
-  elasticsearch_data:
+  wazuh_data:
+  thehive_data:
   thehive_files:
+  cortex_data:

@@ -13,10 +13,11 @@ if (-not (Test-Path $certs)) {
     docker compose -f .\config\wazuh\generate-indexer-certs.yml run --rm generator
 }
 
-Write-Host "Construindo a imagem do analyzer local..."
+Write-Host "Construindo as quatro imagens (Zeek, Wazuh, TheHive, Cortex)..."
 docker build -t cortexneurons/localipcontext:1.0 .\config\cortex
+docker compose build
 
-Write-Host "Subindo a stack. A primeira vez pode levar varios minutos."
+Write-Host "Subindo os quatro conteineres. A primeira vez pode levar varios minutos."
 docker compose up -d
 docker compose ps
 Write-Host ""
