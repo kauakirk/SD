@@ -1,0 +1,92 @@
+filebeat.inputs:
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/conn.log
+  fields:
+    log_type: zeek
+    zeek_log: conn
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/dns.log
+  fields:
+    log_type: zeek
+    zeek_log: dns
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/http.log
+  fields:
+    log_type: zeek
+    zeek_log: http
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/ssh.log
+  fields:
+    log_type: zeek
+    zeek_log: ssh
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/ssl.log
+  fields:
+    log_type: zeek
+    zeek_log: ssl
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/files.log
+  fields:
+    log_type: zeek
+    zeek_log: files
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/notice.log
+  fields:
+    log_type: zeek
+    zeek_log: notice
+  json.keys_under_root: true
+  json.add_error_key: true
+
+- type: log
+  enabled: true
+  paths:
+    - /opt/zeek/logs/current/weird.log
+  fields:
+    log_type: zeek
+    zeek_log: weird
+  json.keys_under_root: true
+  json.add_error_key: true
+
+output.logstash:
+  hosts: ["${WAZUH_HOST}:${WAZUH_PORT}"]
+  ssl.verification_mode: none
+
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat
+  keepfiles: 3
+  permissions: 0644

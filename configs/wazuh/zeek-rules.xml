@@ -1,0 +1,235 @@
+<!-- 
+  Regras customizadas para logs do Zeek
+  Localização: /var/ossec/etc/rules/zeek-rules.xml
+-->
+
+<group name="zeek,network,">
+
+  <!-- Regras base -->
+  <rule id="200100" level="3">
+    <decoded_as>zeek-conn</decoded_as>
+    <description>Zeek: Network connection detected</description>
+  </rule>
+
+  <rule id="200101" level="3">
+    <decoded_as>zeek-dns</decoded_as>
+    <description>Zeek: DNS query detected</description>
+  </rule>
+
+  <rule id="200102" level="3">
+    <decoded_as>zeek-http</decoded_as>
+    <description>Zeek: HTTP request detected</description>
+  </rule>
+
+  <rule id="200103" level="3">
+    <decoded_as>zeek-ssh</decoded_as>
+    <description>Zeek: SSH connection detected</description>
+  </rule>
+
+  <!-- SSH Brute Force -->
+  <rule id="200110" level="10" frequency="10" timeframe="300">
+    <if_matched_sid>200103</if_matched_sid>
+    <same_source_ip />
+    <field name="auth_result">false</field>
+    <description>Zeek: Possible SSH brute force attack from $(srcip)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="200111" level="12" frequency="20" timeframe="300">
+    <if_matched_sid>200103</if_matched_sid>
+    <same_source_ip />
+    <field name="auth_result">false</field>
+    <description>Zeek: SSH brute force attack confirmed from $(srcip)</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- DNS Anomalias -->
+  <rule id="200120" level="8">
+    <if_matched_sid>200101</if_matched_sid>
+    <field name="response_code">NXDOMAIN</field>
+    <description>Zeek: DNS query to non-existent domain: $(domain)</description>
+  </rule>
+
+  <rule id="200121" level="10" frequency="50" timeframe="60">
+    <if_matched_sid>200120</if_matched_sid>
+    <same_source_ip />
+    <description>Zeek: Possible DNS tunneling or DGA activity from $(srcip)</description>
+    <mitre>
+      <id>T1071.004</id>
+      <id>T1568.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="200122" level="8">
+    <if_matched_sid>200101</if_matched_sid>
+    <field name="query_type">TXT</field>
+    <description>Zeek: DNS TXT query detected - possible data exfiltration</description>
+    <mitre>
+      <id>T1071.004</id>
+    </mitre>
+  </rule>
+
+  <!-- HTTP Anomalias -->
+  <rule id="200130" level="8">
+    <if_matched_sid>200102</if_matched_sid>
+    <field name="status_code">^40\d$</field>
+    <description>Zeek: HTTP 4xx error - $(method) $(uri)</description>
+  </rule>
+
+  <rule id="200131" level="10" frequency="20" timeframe="60">
+    <if_matched_sid>200130</if_matched_sid>
+    <same_source_ip />
+    <description>Zeek: Possible web scanning from $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="200132" level="12">
+    <if_matched_sid>200102</if_matched_sid>
+    <field name="uri">\.\.\/</field>
+    <description>Zeek: Possible directory traversal attack - $(uri)</description>
+    <mitre>
+      <id>T1083</id>
+    </mitre>
+  </rule>
+
+  <rule id="200133" level="12">
+    <if_matched_sid>200102</if_matched_sid>
+    <field name="uri">union.*select|select.*from</field>
+    <description>Zeek: Possible SQL injection attempt - $(uri)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+  </rule>
+
+  <rule id="200134" level="12">
+    <if_matched_sid>200102</if_matched_sid>
+    <field name="uri">\<script\>|\<iframe\>|javascript:</field>
+    <description>Zeek: Possible XSS attack - $(uri)</description>
+    <mitre>
+      <id>T1059.007</id>
+    </mitre>
+  </rule>
+
+  <!-- SSL/TLS Anomalias -->
+  <rule id="200140" level="8">
+    <decoded_as>zeek-ssl</decoded_as>
+    <field name="ssl_version">SSLv2|SSLv3|TLSv1$</field>
+    <description>Zeek: Insecure SSL/TLS version detected: $(ssl_version)</description>
+  </rule>
+
+  <rule id="200141" level="10">
+    <decoded_as>zeek-ssl</decoded_as>
+    <field name="validation_status">self signed certificate</field>
+    <description>Zeek: Self-signed certificate detected from $(dstip)</description>
+    <mitre>
+      <id>T1573</id>
+    </mitre>
+  </rule>
+
+  <!-- Arquivos suspeitos -->
+  <rule id="200150" level="10">
+    <decoded_as>zeek-files</decoded_as>
+    <field name="mime_type">application/x-dosexec|application/x-executable</field>
+    <description>Zeek: Executable file transferred: $(filename)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <rule id="200151" level="12">
+    <decoded_as>zeek-files</decoded_as>
+    <field name="filename">\.exe$|\.dll$|\.scr$|\.bat$|\.cmd$|\.ps1$</field>
+    <description>Zeek: Suspicious file extension downloaded: $(filename)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+  </rule>
+
+  <!-- Alertas do Zeek Notice -->
+  <rule id="200160" level="10">
+    <decoded_as>zeek-notice</decoded_as>
+    <field name="note_type">SSH::Password_Guessing</field>
+    <description>Zeek Notice: $(message) from $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="200161" level="10">
+    <decoded_as>zeek-notice</decoded_as>
+    <field name="note_type">Scan::Port_Scan</field>
+    <description>Zeek Notice: Port scan detected from $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <rule id="200162" level="12">
+    <decoded_as>zeek-notice</decoded_as>
+    <field name="note_type">Intel::Notice</field>
+    <description>Zeek Notice: Threat intelligence match - $(message)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+  <!-- Comportamentos anormais (Weird) -->
+  <rule id="200170" level="8">
+    <decoded_as>zeek-weird</decoded_as>
+    <description>Zeek: Abnormal behavior detected - $(weird_name)</description>
+  </rule>
+
+  <rule id="200171" level="10" frequency="10" timeframe="300">
+    <if_matched_sid>200170</if_matched_sid>
+    <same_source_ip />
+    <description>Zeek: Multiple abnormal behaviors from $(srcip)</description>
+  </rule>
+
+  <!-- Data Exfiltration -->
+  <rule id="200180" level="10">
+    <if_matched_sid>200100</if_matched_sid>
+    <field name="orig_bytes">^[1-9]\d{7,}$</field>
+    <description>Zeek: Large data transfer detected - possible exfiltration</description>
+    <mitre>
+      <id>T1041</id>
+    </mitre>
+  </rule>
+
+  <!-- Conexões suspeitas -->
+  <rule id="200190" level="10">
+    <if_matched_sid>200100</if_matched_sid>
+    <field name="service">-</field>
+    <field name="conn_state">^S0$</field>
+    <description>Zeek: Connection attempt to closed port</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <rule id="200191" level="12" frequency="100" timeframe="60">
+    <if_matched_sid>200190</if_matched_sid>
+    <same_source_ip />
+    <description>Zeek: Port scanning activity detected from $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+  </rule>
+
+  <!-- Protocolo desconhecido -->
+  <rule id="200195" level="8">
+    <if_matched_sid>200100</if_matched_sid>
+    <field name="service">-</field>
+    <field name="orig_bytes">^[1-9]\d{3,}$</field>
+    <description>Zeek: Unknown protocol with significant data transfer</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+</group>

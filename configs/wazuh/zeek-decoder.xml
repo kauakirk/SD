@@ -1,0 +1,119 @@
+<!-- 
+  Decoders customizados para logs do Zeek
+  Localização: /var/ossec/etc/decoders/zeek-decoder.xml
+-->
+
+<!-- Decoder para conn.log (conexões) -->
+<decoder name="zeek-conn">
+  <parent>json</parent>
+  <prematch>"_path":"conn"</prematch>
+</decoder>
+
+<decoder name="zeek-conn-fields">
+  <parent>zeek-conn</parent>
+  <regex offset="after_parent">
+    "id.orig_h":"(\S+)","id.orig_p":(\d+),"id.resp_h":"(\S+)","id.resp_p":(\d+),
+    "proto":"(\w+)","service":"(\w+)"
+  </regex>
+  <order>srcip,srcport,dstip,dstport,protocol,service</order>
+</decoder>
+
+<!-- Decoder para dns.log (consultas DNS) -->
+<decoder name="zeek-dns">
+  <parent>json</parent>
+  <prematch>"_path":"dns"</prematch>
+</decoder>
+
+<decoder name="zeek-dns-fields">
+  <parent>zeek-dns</parent>
+  <regex offset="after_parent">
+    "id.orig_h":"(\S+)","query":"([^"]+)","qtype_name":"(\w+)","rcode_name":"(\w+)"
+  </regex>
+  <order>srcip,domain,query_type,response_code</order>
+</decoder>
+
+<!-- Decoder para http.log (tráfego HTTP) -->
+<decoder name="zeek-http">
+  <parent>json</parent>
+  <prematch>"_path":"http"</prematch>
+</decoder>
+
+<decoder name="zeek-http-fields">
+  <parent>zeek-http</parent>
+  <regex offset="after_parent">
+    "id.orig_h":"(\S+)","host":"([^"]+)","method":"(\w+)","uri":"([^"]+)",
+    "status_code":(\d+)
+  </regex>
+  <order>srcip,host,method,uri,status_code</order>
+</decoder>
+
+<!-- Decoder para ssh.log (conexões SSH) -->
+<decoder name="zeek-ssh">
+  <parent>json</parent>
+  <prematch>"_path":"ssh"</prematch>
+</decoder>
+
+<decoder name="zeek-ssh-fields">
+  <parent>zeek-ssh</parent>
+  <regex offset="after_parent">
+    "id.orig_h":"(\S+)","id.resp_h":"(\S+)","auth_success":(true|false)
+  </regex>
+  <order>srcip,dstip,auth_result</order>
+</decoder>
+
+<!-- Decoder para ssl.log (conexões SSL/TLS) -->
+<decoder name="zeek-ssl">
+  <parent>json</parent>
+  <prematch>"_path":"ssl"</prematch>
+</decoder>
+
+<decoder name="zeek-ssl-fields">
+  <parent>zeek-ssl</parent>
+  <regex offset="after_parent">
+    "id.orig_h":"(\S+)","id.resp_h":"(\S+)","server_name":"([^"]+)","version":"([^"]+)"
+  </regex>
+  <order>srcip,dstip,server_name,ssl_version</order>
+</decoder>
+
+<!-- Decoder para files.log (arquivos transferidos) -->
+<decoder name="zeek-files">
+  <parent>json</parent>
+  <prematch>"_path":"files"</prematch>
+</decoder>
+
+<decoder name="zeek-files-fields">
+  <parent>zeek-files</parent>
+  <regex offset="after_parent">
+    "source":"([^"]+)","mime_type":"([^"]+)","filename":"([^"]+)",
+    "total_bytes":(\d+),"md5":"([^"]+)","sha1":"([^"]+)"
+  </regex>
+  <order>source,mime_type,filename,size,md5,sha1</order>
+</decoder>
+
+<!-- Decoder para notice.log (alertas do Zeek) -->
+<decoder name="zeek-notice">
+  <parent>json</parent>
+  <prematch>"_path":"notice"</prematch>
+</decoder>
+
+<decoder name="zeek-notice-fields">
+  <parent>zeek-notice</parent>
+  <regex offset="after_parent">
+    "note":"([^"]+)","msg":"([^"]+)","src":"(\S+)","dst":"(\S+)"
+  </regex>
+  <order>note_type,message,srcip,dstip</order>
+</decoder>
+
+<!-- Decoder para weird.log (comportamentos anormais) -->
+<decoder name="zeek-weird">
+  <parent>json</parent>
+  <prematch>"_path":"weird"</prematch>
+</decoder>
+
+<decoder name="zeek-weird-fields">
+  <parent>zeek-weird</parent>
+  <regex offset="after_parent">
+    "name":"([^"]+)","id.orig_h":"(\S+)","id.resp_h":"(\S+)"
+  </regex>
+  <order>weird_name,srcip,dstip</order>
+</decoder>

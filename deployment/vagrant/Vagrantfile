@@ -1,0 +1,102 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# SOC Distribuído - Vagrantfile
+# Define 4 VMs para o ambiente completo
+
+Vagrant.configure("2") do |config|
+  # Box base para todas as VMs
+  config.vm.box = "ubuntu/jammy64"  # Ubuntu 22.04 LTS
+  
+  # Configuração global
+  config.vm.provider "virtualbox" do |vb|
+    vb.linked_clone = true
+  end
+
+  # VM1 - TheHive (Orquestrador Central)
+  config.vm.define "thehive" do |thehive|
+    thehive.vm.hostname = "thehive"
+    thehive.vm.network "private_network", ip: "192.168.56.10"
+    
+    thehive.vm.provider "virtualbox" do |vb|
+      vb.name = "SOC-TheHive"
+      vb.memory = "4096"
+      vb.cpus = 2
+    end
+    
+    thehive.vm.provision "shell", path: "../scripts/install-thehive.sh"
+  end
+
+  # VM2 - Cortex (Motor de Análise)
+  config.vm.define "cortex" do |cortex|
+    cortex.vm.hostname = "cortex"
+    cortex.vm.network "private_network", ip: "192.168.56.11"
+    
+    cortex.vm.provider "virtualbox" do |vb|
+      vb.name = "SOC-Cortex"
+      vb.memory = "4096"
+      vb.cpus = 2
+    end
+    
+    cortex.vm.provision "shell", path: "../scripts/install-cortex.sh"
+  end
+
+  # VM3 - Wazuh (SIEM e Agregador)
+  config.vm.define "wazuh" do |wazuh|
+    wazuh.vm.hostname = "wazuh"
+    wazuh.vm.network "private_network", ip: "192.168.56.12"
+    
+    wazuh.vm.provider "virtualbox" do |vb|
+      vb.name = "SOC-Wazuh"
+      vb.memory = "8192"
+      vb.cpus = 4
+    end
+    
+    wazuh.vm.provision "shell", path: "../scripts/install-wazuh.sh"
+  end
+
+  # VM4 - Zeek (Sensor de Rede)
+  config.vm.define "zeek" do |zeek|
+    zeek.vm.hostname = "zeek"
+    zeek.vm.network "private_network", ip: "192.168.56.13"
+    
+    # Segunda interface para monitoramento (modo promíscuo)
+    zeek.vm.network "private_network", ip: "192.168.57.13", 
+      auto_config: false,
+      virtualbox__intnet: "monitor_net"
+    
+    zeek.vm.provider "virtualbox" do |vb|
+      vb.name = "SOC-Zeek"
+      vb.memory = "2048"
+      vb.cpus = 2
+      
+      # Habilita modo promíscuo na interface de monitoramento
+      vb.customize ["modifyvm", :id, "--nicpromisc2", "allow-all"]
+    end
+    
+    zeek.vm.provision "shell", path: "../scripts/install-zeek.sh"
+  end
+
+  # Provisioning comum para todas as VMs
+  config.vm.provision "shell", inline: <<-SHELL
+    # Atualizar sistema
+    apt-get update
+    apt-get upgrade -y
+    
+    # Instalar ferramentas básicas
+    apt-get install -y curl wget vim git net-tools htop
+    
+    # Configurar timezone
+    timedatectl set-timezone America/Sao_Paulo
+    
+    # Adicionar entradas no /etc/hosts
+    cat >> /etc/hosts <<EOF
+192.168.56.10 thehive thehive.soc.local
+192.168.56.11 cortex cortex.soc.local
+192.168.56.12 wazuh wazuh.soc.local
+192.168.56.13 zeek zeek.soc.local
+EOF
+    
+    echo "Provisionamento básico concluído!"
+  SHELL
+end

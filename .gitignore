@@ -1,9 +1,0 @@
-vendor/
-.tools/
-__pycache__/
-*.pyc
-config/wazuh/wazuh_indexer_ssl_certs/*
-!config/wazuh/wazuh_indexer_ssl_certs/.gitkeep
-config/wazuh/integrations/thehive.key
-docs/relatorio.pdf
-docs/relatorio.html

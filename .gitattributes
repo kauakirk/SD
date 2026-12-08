@@ -1,7 +1,0 @@
-*.sh text eol=lf
-*.zeek text eol=lf
-*.yml text eol=lf
-*.conf text eol=lf
-config/wazuh/integrations/custom-thehive text eol=lf
-config/wazuh/99-soc text eol=lf
-config/wazuh/entrypoint.sh text eol=lf
