@@ -19,8 +19,18 @@ cp /certs/wazuh.dashboard-key.pem /usr/share/wazuh-dashboard/certs/wazuh-dashboa
 cp /certs/root-ca-manager.pem /etc/ssl/root-ca.pem
 cp /certs/wazuh.manager.pem /etc/ssl/filebeat.pem
 cp /certs/wazuh.manager-key.pem /etc/ssl/filebeat.key
-chown wazuh-indexer:wazuh-indexer /var/lib/wazuh-indexer /var/log/wazuh-indexer || true
-chmod 600 /usr/share/wazuh-indexer/certs/*-key.pem /etc/ssl/filebeat.key || true
+
+# Ajustar permissões dos certificados do indexer
+chown -R wazuh-indexer:wazuh-indexer /usr/share/wazuh-indexer/certs
+chmod 644 /usr/share/wazuh-indexer/certs/*.pem
+chmod 600 /usr/share/wazuh-indexer/certs/*-key.pem
+
+# Ajustar permissões dos diretórios do indexer
+chown -R wazuh-indexer:wazuh-indexer /var/lib/wazuh-indexer /var/log/wazuh-indexer /usr/share/wazuh-indexer
+
+# Ajustar permissões do filebeat
+chmod 644 /etc/ssl/root-ca.pem /etc/ssl/filebeat.pem
+chmod 600 /etc/ssl/filebeat.key
 
 export OPENSEARCH_JAVA_OPTS="-Xms512m -Xmx512m"
 export NODE_OPTIONS="--max-old-space-size=384"
@@ -39,5 +49,18 @@ for _ in $(seq 1 60); do
   sleep 3
 done
 
-/usr/share/wazuh-dashboard/bin/opensearch-dashboards >/var/log/wazuh-dashboard-console.log 2>&1 &
+# Ajustar permissões do Dashboard antes de iniciar
+chown -R wazuh-dashboard:wazuh-dashboard /usr/share/wazuh-dashboard /var/log/wazuh-dashboard /usr/share/wazuh-dashboard/certs
+
+# Iniciar Dashboard como usuário wazuh-dashboard (não root)
+/var/ossec/framework/python/bin/python3 - <<'PY' >/var/log/wazuh-dashboard-console.log 2>&1 &
+import os, pwd
+user = pwd.getpwnam("wazuh-dashboard")
+os.setgid(user.pw_gid)
+os.setuid(user.pw_uid)
+os.environ["NODE_OPTIONS"] = "--max-old-space-size=384"
+os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+os.execv("/usr/share/wazuh-dashboard/bin/opensearch-dashboards", ["/usr/share/wazuh-dashboard/bin/opensearch-dashboards"])
+PY
+
 exec /bin/bash /opt/soc/entrypoint.sh
